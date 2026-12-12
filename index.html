@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Ledger — Personal Finance</title>
+
+<!-- Fonts -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600;9..144,700&family=Manrope:wght@400;500;600;700;800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+
+<!-- Font Awesome -->
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+<!-- Chart.js -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- ============ TOAST ============ -->
+<div id="toastHost" class="toast-host" aria-live="polite"></div>
+
+<!-- ============ SYNC OVERLAY ============ -->
+<div id="syncOverlay" class="sync-overlay hidden" role="status" aria-live="polite">
+  <div class="spinner"></div>
+  <p data-i18n="syncingData">Syncing your data…</p>
+</div>
+
+<!-- ============ LOGIN SCREEN ============ -->
+<section id="loginScreen" class="login-screen">
+  <div class="login-bg-orb orb-1"></div>
+  <div class="login-bg-orb orb-2"></div>
+
+  <div class="login-card glass">
+    <div class="brand">
+      <div class="brand-mark"><i class="fa-solid fa-ring"></i></div>
+      <h1>Ledger</h1>
+      <p class="brand-sub" data-i18n="brandSub">Quiet, precise money-keeping.</p>
+    </div>
+
+    <div id="authBanner" class="auth-banner hidden" role="alert"></div>
+
+    <div class="login-tabs">
+      <button type="button" class="login-tab active" data-mode="signin" data-i18n="signIn">Sign in</button>
+      <button type="button" class="login-tab" data-mode="signup" data-i18n="createAccount">Create account</button>
+    </div>
+
+    <form id="loginForm" class="login-form" autocomplete="on" novalidate>
+      <label class="field">
+        <span data-i18n="email">Email</span>
+        <input type="email" id="loginEmail" name="email" autocomplete="email" placeholder="you@example.com" required>
+      </label>
+
+      <label class="field">
+        <span data-i18n="password">Password</span>
+        <input type="password" id="loginPassword" name="password" autocomplete="current-password" placeholder="••••••••" required>
+      </label>
+
+      <div id="authError" class="auth-error hidden" role="alert"></div>
+
+      <div class="login-row">
+        <label class="checkbox">
+          <input type="checkbox" id="rememberMe" checked>
+          <span data-i18n="rememberMe">Remember me</span>
+        </label>
+        <button type="button" id="forgotBtn" class="link-btn" data-i18n="forgotPassword">Forgot password?</button>
+      </div>
+
+      <button type="submit" class="btn-primary full" id="submitAuthBtn">Continue</button>
+
+      <div class="divider"><span data-i18n="or">or</span></div>
+
+      <button type="button" id="googleSignInBtn" class="btn-google full">
+        <i class="fa-brands fa-google"></i> <span data-i18n="continueGoogle">Continue with Google</span>
+      </button>
+
+      <button type="button" id="guestBtn" class="link-btn center" data-i18n="continueGuest">Continue as guest (this device only)</button>
+    </form>
+  </div>
+</section>
+
+<!-- ============ APP SHELL ============ -->
+<div id="app" class="app hidden">
+
+  <!-- ---------- HOME ---------- -->
+  <section id="page-home" class="page active">
+    <header class="home-header">
+      <div class="greet">
+        <p class="greet-sub" id="greetText">Good morning</p>
+        <h2 id="greetName">Friend</h2>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="searchOpenBtn" data-i18n-aria="search" aria-label="Search"><i class="fa-solid fa-magnifying-glass"></i></button>
+        <button class="icon-btn" id="themeToggleBtn" data-i18n-aria="theme" aria-label="Toggle theme"><i class="fa-solid fa-moon"></i></button>
+        <button class="icon-btn" id="settingsOpenBtn" data-i18n-aria="settings" aria-label="Settings"><i class="fa-solid fa-gear"></i></button>
+        <button class="avatar-btn" id="profileOpenBtn" data-i18n-aria="profile" aria-label="Profile">
+          <img id="avatarImg" src="assets/icons/user.svg" alt="">
+        </button>
+      </div>
+    </header>
+
+    <!-- Balance Card (signature element) -->
+    <div class="balance-card">
+      <div class="balance-card-top">
+        <span class="balance-label" data-i18n="totalBalance">Total balance</span>
+        <i class="fa-solid fa-microchip chip-icon"></i>
+      </div>
+      <h1 class="balance-amount" id="balanceAmount">₹0.00</h1>
+      <div class="balance-split">
+        <div class="split-item">
+          <i class="fa-solid fa-arrow-down income-dot"></i>
+          <div>
+            <span class="split-label" data-i18n="incomeMonth">Income · this month</span>
+            <span class="split-value" id="totalIncome">₹0.00</span>
+          </div>
+        </div>
+        <div class="split-sep"></div>
+        <div class="split-item">
+          <i class="fa-solid fa-arrow-up expense-dot"></i>
+          <div>
+            <span class="split-label" data-i18n="expenseMonth">Expense · this month</span>
+            <span class="split-value" id="totalExpense">₹0.00</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Budget mini bar -->
+    <div class="budget-mini" id="budgetMini">
+      <div class="budget-mini-head">
+        <span data-i18n="monthlyBudget">Monthly budget</span>
+        <span id="budgetMiniText">Not set</span>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="budgetMiniFill"></div></div>
+    </div>
+
+    <!-- Swipeable Daily / Calendar -->
+    <div class="segment-tabs">
+      <button class="segment-tab active" data-swipe="0" data-i18n="daily">Daily</button>
+      <button class="segment-tab" data-swipe="1" data-i18n="calendar">Calendar</button>
+    </div>
+
+    <div class="swipe-viewport" id="swipeViewport">
+      <div class="swipe-track" id="swipeTrack">
+
+        <!-- Daily panel -->
+        <div class="swipe-panel" id="panelDaily">
+          <div class="section-head">
+            <h3 id="dailyDateLabel">Today</h3>
+          </div>
+          <div class="tx-list" id="dailyTxList"></div>
+        </div>
+
+        <!-- Calendar panel -->
+        <div class="swipe-panel" id="panelCalendar">
+          <div class="cal-head">
+            <button class="icon-btn" id="calPrevBtn" aria-label="Previous month"><i class="fa-solid fa-chevron-left"></i></button>
+            <h3 id="calMonthLabel">Month Year</h3>
+            <button class="icon-btn" id="calNextBtn" aria-label="Next month"><i class="fa-solid fa-chevron-right"></i></button>
+          </div>
+          <div class="cal-weekdays" id="calWeekdays"></div>
+          <div class="cal-grid" id="calGrid"></div>
+          <div class="cal-summary" id="calSummary">
+            <span data-i18n="monthlyExpenses">Monthly expenses</span>
+            <strong id="calMonthTotal">₹0.00</strong>
+          </div>
+          <div class="section-head">
+            <h3 id="calSelectedLabel">Select a date</h3>
+          </div>
+          <div class="tx-list" id="calTxList"></div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ---------- ANALYTICS ---------- -->
+  <section id="page-analytics" class="page">
+    <header class="page-header"><h2 data-i18n="analytics">Analytics</h2></header>
+
+    <div class="chip-row" id="analyticsRangeChips">
+      <button class="chip active" data-range="week" data-i18n="weekly">Weekly</button>
+      <button class="chip" data-range="month" data-i18n="monthly">Monthly</button>
+      <button class="chip" data-range="year" data-i18n="yearly">Yearly</button>
+      <button class="chip" data-range="custom" data-i18n="custom">Custom</button>
+    </div>
+
+    <div class="filter-row">
+      <select id="analyticsCategoryFilter" class="select-input" aria-label="Category">
+        <option value="all">All categories</option>
+      </select>
+      <select id="analyticsMonthFilter" class="select-input hidden" aria-label="Month"></select>
+      <select id="analyticsYearFilter" class="select-input hidden" aria-label="Year"></select>
+    </div>
+
+    <div class="filter-row hidden" id="customRangeRow">
+      <label class="field grow">
+        <span data-i18n="rangeFrom">From</span>
+        <input type="date" id="analyticsFrom">
+      </label>
+      <label class="field grow">
+        <span data-i18n="rangeTo">To</span>
+        <input type="date" id="analyticsTo">
+      </label>
+    </div>
+
+    <div class="card analytics-summary">
+      <div><span data-i18n="income">Income</span><strong id="anIncome">₹0.00</strong></div>
+      <div><span data-i18n="expense">Expense</span><strong id="anExpense">₹0.00</strong></div>
+      <div><span data-i18n="net">Net</span><strong id="anNet">₹0.00</strong></div>
+    </div>
+
+    <div class="card chart-card">
+      <h4 data-i18n="categoryBreakdown">Category breakdown</h4>
+      <canvas id="pieChart" height="220"></canvas>
+    </div>
+
+    <div class="card chart-card">
+      <h4 data-i18n="incomeVsExpense">Income vs expense</h4>
+      <canvas id="barChart" height="200"></canvas>
+    </div>
+
+    <div class="card chart-card">
+      <h4 data-i18n="spendingTrend">Spending trend (6 months)</h4>
+      <canvas id="lineChart" height="200"></canvas>
+    </div>
+  </section>
+
+  <!-- ---------- ACCOUNTS ---------- -->
+  <section id="page-accounts" class="page">
+    <header class="page-header">
+      <h2 data-i18n="accounts">Accounts</h2>
+      <button class="icon-btn" id="addAccountBtn" data-i18n-aria="addAccount" aria-label="Add account"><i class="fa-solid fa-plus"></i></button>
+    </header>
+
+    <div class="accounts-total card">
+      <span data-i18n="totalAcross">Total across accounts</span>
+      <strong id="accountsTotal">₹0.00</strong>
+    </div>
+
+    <div class="account-list" id="accountList"></div>
+
+    <button class="btn-ghost full" id="transferBtn"><i class="fa-solid fa-right-left"></i> <span data-i18n="transferBetween">Transfer between accounts</span></button>
+  </section>
+
+  <!-- ---------- BILLS ---------- -->
+  <section id="page-bills" class="page">
+    <header class="page-header">
+      <h2 data-i18n="bills">Bills</h2>
+      <button class="icon-btn" id="addBillBtn" data-i18n-aria="addBill" aria-label="Add bill"><i class="fa-solid fa-plus"></i></button>
+    </header>
+
+    <div class="chip-row">
+      <button class="chip active" data-billfilter="all" data-i18n="all">All</button>
+      <button class="chip" data-billfilter="upcoming" data-i18n="upcoming">Upcoming</button>
+      <button class="chip" data-billfilter="overdue" data-i18n="overdue">Overdue</button>
+      <button class="chip" data-billfilter="paid" data-i18n="paid">Paid</button>
+    </div>
+
+    <div class="bill-list" id="billList"></div>
+  </section>
+
+  <!-- ---------- INBOX ---------- -->
+  <section id="page-inbox" class="page">
+    <header class="page-header">
+      <h2 data-i18n="inbox">Inbox</h2>
+      <button class="link-btn" id="markAllReadBtn" data-i18n="markAllRead">Mark all read</button>
+    </header>
+    <div class="notif-list" id="notifList"></div>
+  </section>
+
+  <!-- ---------- SETTINGS ---------- -->
+  <section id="page-settings" class="page">
+    <header class="page-header"><h2 data-i18n="settings">Settings</h2></header>
+
+    <div class="card settings-card">
+      <h4 data-i18n="preferences">Preferences</h4>
+
+      <div class="settings-row">
+        <span data-i18n="currency">Currency</span>
+        <select id="currencySelect" class="select-input">
+          <option value="₹">₹ INR</option>
+          <option value="$">$ USD</option>
+          <option value="€">€ EUR</option>
+          <option value="£">£ GBP</option>
+          <option value="¥">¥ JPY</option>
+        </select>
+      </div>
+
+      <div class="settings-row">
+        <span data-i18n="language">Language</span>
+        <select id="languageSelect" class="select-input">
+          <option value="en">English</option>
+          <option value="hi">हिन्दी</option>
+          <option value="es">Español</option>
+          <option value="fr">Français</option>
+        </select>
+      </div>
+
+      <div class="settings-row">
+        <span data-i18n="theme">Theme</span>
+        <select id="themeSelect" class="select-input">
+          <option value="dark" data-i18n="themeDark">Dark</option>
+          <option value="light" data-i18n="themeLight">Light</option>
+          <option value="system" data-i18n="themeSystem">System</option>
+        </select>
+      </div>
+
+      <div class="settings-row">
+        <span data-i18n="notifications">Notifications</span>
+        <label class="switch">
+          <input type="checkbox" id="notifToggle" checked>
+          <span class="slider"></span>
+        </label>
+      </div>
+
+      <div class="settings-row">
+        <span data-i18n="monthlyBudget">Monthly budget</span>
+        <div class="inline-input">
+          <input type="number" id="budgetInput" placeholder="0.00" min="0" step="0.01">
+          <button class="btn-ghost small" id="saveBudgetBtn" data-i18n="save">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card settings-card">
+      <h4 data-i18n="backupData">Backup & data</h4>
+      <div class="settings-row">
+        <span><span data-i18n="cloudSync">Cloud sync</span> <small class="sync-status" id="syncStatus"></small></span>
+        <label class="switch">
+          <input type="checkbox" id="cloudSyncToggle">
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="export-row">
+        <button class="btn-ghost" id="exportCsvBtn"><i class="fa-solid fa-file-csv"></i> CSV</button>
+        <button class="btn-ghost" id="exportExcelBtn"><i class="fa-solid fa-file-excel"></i> Excel</button>
+        <button class="btn-ghost" id="exportPdfBtn"><i class="fa-solid fa-file-pdf"></i> PDF</button>
+        <button class="btn-ghost" id="exportJsonBtn"><i class="fa-solid fa-file-code"></i> JSON</button>
+      </div>
+      <button class="btn-ghost full" id="restoreBtn"><i class="fa-solid fa-clock-rotate-left"></i> <span data-i18n="restoreBackup">Restore from backup file</span></button>
+      <input type="file" id="restoreFileInput" accept="application/json,.json" class="hidden">
+      <p class="settings-note" data-i18n="localNote"></p>
+    </div>
+
+    <button class="btn-danger full" id="logoutBtn"><i class="fa-solid fa-right-from-bracket"></i> <span data-i18n="signOut">Sign out</span></button>
+  </section>
+
+  <!-- ---------- PROFILE ---------- -->
+  <section id="page-profile" class="page">
+    <header class="page-header">
+      <button class="icon-btn" id="profileBackBtn" aria-label="Back"><i class="fa-solid fa-arrow-left"></i></button>
+      <h2 data-i18n="profile">Profile</h2>
+    </header>
+
+    <div class="profile-hero">
+      <div class="profile-avatar-wrap">
+        <img id="profileAvatarImg" src="assets/icons/user.svg" alt="">
+        <button class="avatar-edit-btn" id="avatarEditBtn" aria-label="Change photo"><i class="fa-solid fa-camera"></i></button>
+        <input type="file" id="avatarFileInput" accept="image/*" class="hidden">
+      </div>
+      <h3 id="profileName">Guest User</h3>
+      <p id="profileEmail">guest@ledger.app</p>
+      <div class="verify-row hidden" id="verifyRow">
+        <span class="verify-chip" id="verifyChip"></span>
+        <button class="link-btn" id="resendVerifyBtn" data-i18n="sendVerification">Send verification email</button>
+        <button class="link-btn" id="refreshVerifyBtn" data-i18n="checkVerified">I've verified</button>
+      </div>
+    </div>
+
+    <div class="card settings-card">
+      <label class="field">
+        <span data-i18n="displayName">Display name</span>
+        <input type="text" id="profileNameInput" maxlength="60" data-i18n-placeholder="yourName" placeholder="Your name">
+      </label>
+      <button class="btn-primary full" id="saveProfileBtn" data-i18n="saveChanges">Save changes</button>
+    </div>
+
+    <div class="card settings-card" id="passwordCard">
+      <h4 data-i18n="changePassword">Change password</h4>
+      <label class="field">
+        <span data-i18n="currentPassword">Current password</span>
+        <input type="password" id="currentPasswordInput" autocomplete="current-password">
+      </label>
+      <label class="field">
+        <span data-i18n="newPassword">New password</span>
+        <input type="password" id="newPasswordInput" autocomplete="new-password">
+      </label>
+      <button class="btn-ghost full" id="changePasswordBtn" data-i18n="updatePassword">Update password</button>
+    </div>
+
+    <button class="btn-danger full" id="profileLogoutBtn"><i class="fa-solid fa-right-from-bracket"></i> <span data-i18n="signOut">Sign out</span></button>
+  </section>
+
+  <!-- ---------- BOTTOM NAV ---------- -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-page="home"><i class="fa-solid fa-house"></i><span data-i18n="navHome">Home</span></button>
+    <button class="nav-btn" data-page="analytics"><i class="fa-solid fa-chart-pie"></i><span data-i18n="navAnalytics">Analytics</span></button>
+    <button class="fab" id="addTxBtn" data-i18n-aria="addTransaction" aria-label="Add transaction"><i class="fa-solid fa-plus"></i></button>
+    <button class="nav-btn" data-page="accounts"><i class="fa-solid fa-wallet"></i><span data-i18n="navAccounts">Accounts</span></button>
+    <button class="nav-btn" data-page="bills"><i class="fa-solid fa-file-invoice-dollar"></i><span data-i18n="navBills">Bills</span></button>
+    <button class="nav-btn" data-page="inbox" id="inboxNavBtn"><i class="fa-solid fa-bell"></i><span data-i18n="navInbox">Inbox</span><span class="badge hidden" id="inboxBadge">0</span></button>
+  </nav>
+
+</div>
+
+<!-- ============ ADD/EDIT TRANSACTION MODAL ============ -->
+<div class="modal-overlay hidden" id="txModalOverlay">
+  <div class="modal glass">
+    <div class="modal-head">
+      <h3 id="txModalTitle">Add transaction</h3>
+      <button class="icon-btn" id="txModalCloseBtn" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+
+    <div class="type-toggle">
+      <button type="button" class="type-toggle-btn active" data-type="expense" id="typeExpenseBtn"><i class="fa-solid fa-arrow-up"></i> <span data-i18n="expense">Expense</span></button>
+      <button type="button" class="type-toggle-btn" data-type="income" id="typeIncomeBtn"><i class="fa-solid fa-arrow-down"></i> <span data-i18n="income">Income</span></button>
+    </div>
+
+    <form id="txForm">
+      <label class="field">
+        <span data-i18n="amount">Amount</span>
+        <input type="number" id="txAmount" min="0.01" step="0.01" placeholder="0.00" required>
+      </label>
+
+      <label class="field">
+        <span data-i18n="category">Category</span>
+        <select id="txCategory" class="select-input" required></select>
+      </label>
+
+      <label class="field">
+        <span data-i18n="account">Account</span>
+        <select id="txAccount" class="select-input" required></select>
+      </label>
+
+      <div class="field-row">
+        <label class="field">
+          <span data-i18n="date">Date</span>
+          <input type="date" id="txDate" required>
+        </label>
+        <label class="field">
+          <span data-i18n="time">Time</span>
+          <input type="time" id="txTime" required>
+        </label>
+      </div>
+
+      <label class="field">
+        <span data-i18n="note">Note</span>
+        <input type="text" id="txNote" maxlength="200" data-i18n-placeholder="optionalNote" placeholder="Optional note">
+      </label>
+
+      <input type="hidden" id="txId">
+
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost full" id="txCancelBtn" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="btn-primary full" id="txSaveBtn" data-i18n="save">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ ACCOUNT MODAL ============ -->
+<div class="modal-overlay hidden" id="accModalOverlay">
+  <div class="modal glass">
+    <div class="modal-head">
+      <h3 id="accModalTitle">Add account</h3>
+      <button class="icon-btn" id="accModalCloseBtn" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form id="accForm">
+      <label class="field">
+        <span data-i18n="accountName">Account name</span>
+        <input type="text" id="accName" maxlength="60" data-i18n-placeholder="accountNamePh" placeholder="e.g. HDFC Savings" required>
+      </label>
+      <label class="field">
+        <span data-i18n="type">Type</span>
+        <select id="accType" class="select-input"></select>
+      </label>
+      <label class="field">
+        <span data-i18n="openingBalance">Opening balance</span>
+        <input type="number" id="accBalance" step="0.01" placeholder="0.00">
+      </label>
+      <input type="hidden" id="accId">
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost full" id="accCancelBtn" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="btn-primary full" data-i18n="save">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ TRANSFER MODAL ============ -->
+<div class="modal-overlay hidden" id="transferModalOverlay">
+  <div class="modal glass">
+    <div class="modal-head">
+      <h3 data-i18n="transferMoney">Transfer money</h3>
+      <button class="icon-btn" id="transferModalCloseBtn" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form id="transferForm">
+      <label class="field">
+        <span data-i18n="fromLabel">From</span>
+        <select id="transferFrom" class="select-input" required></select>
+      </label>
+      <label class="field">
+        <span data-i18n="toLabel">To</span>
+        <select id="transferTo" class="select-input" required></select>
+      </label>
+      <label class="field">
+        <span data-i18n="amount">Amount</span>
+        <input type="number" id="transferAmount" min="0.01" step="0.01" required>
+      </label>
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost full" id="transferCancelBtn" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="btn-primary full" data-i18n="transfer">Transfer</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ BILL MODAL ============ -->
+<div class="modal-overlay hidden" id="billModalOverlay">
+  <div class="modal glass">
+    <div class="modal-head">
+      <h3 id="billModalTitle">Add bill</h3>
+      <button class="icon-btn" id="billModalCloseBtn" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <form id="billForm">
+      <label class="field">
+        <span data-i18n="billName">Bill name</span>
+        <input type="text" id="billName" maxlength="80" data-i18n-placeholder="billNamePh" placeholder="e.g. Electricity" required>
+      </label>
+      <label class="field">
+        <span data-i18n="amount">Amount</span>
+        <input type="number" id="billAmount" min="0.01" step="0.01" required>
+      </label>
+      <label class="field">
+        <span data-i18n="payFrom">Pay from account</span>
+        <select id="billAccount" class="select-input" required></select>
+      </label>
+      <label class="field">
+        <span data-i18n="dueDate">Due date</span>
+        <input type="date" id="billDueDate" required>
+      </label>
+      <label class="checkbox">
+        <input type="checkbox" id="billRepeat">
+        <span data-i18n="repeatMonthly">Repeat monthly</span>
+      </label>
+      <input type="hidden" id="billId">
+      <div class="modal-actions">
+        <button type="button" class="btn-ghost full" id="billCancelBtn" data-i18n="cancel">Cancel</button>
+        <button type="submit" class="btn-primary full" data-i18n="save">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ============ SEARCH OVERLAY ============ -->
+<div class="modal-overlay hidden" id="searchOverlay">
+  <div class="modal glass search-modal">
+    <div class="modal-head">
+      <h3 data-i18n="search">Search</h3>
+      <button class="icon-btn" id="searchCloseBtn" aria-label="Close"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <label class="field">
+      <input type="text" id="searchInput" data-i18n-placeholder="searchPh" placeholder="Search note, category or account…">
+    </label>
+    <div class="filter-row">
+      <select id="searchCategoryFilter" class="select-input">
+        <option value="all">All categories</option>
+      </select>
+      <select id="searchTypeFilter" class="select-input"></select>
+      <input type="date" id="searchDateFilter" class="select-input">
+    </div>
+    <div class="tx-list" id="searchResults"></div>
+  </div>
+</div>
+
+<!-- Firebase (cloud sign-in & sync). If these fail to load, the app tells you and guest mode still works. -->
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
+
+<script src="firebase.js"></script>
+<script src="script.js"></script>
+</body>
+</html>
